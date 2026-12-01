@@ -37,7 +37,9 @@
                                 <td>{{$s.MajorName}}</td>
                                 <td class="text-center">
                                     <a href="/edit?id={{$s.ID}}" class="btn btn-warning btn-sm">Edit</a>
+                                    {{if $.User.IsAdmin}}
                                     <a href="/delete?id={{$s.ID}}" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to delete thisstudent?')">Delete</a>
+                                    {{end}}
                                 </td>
                             </tr>
                             {{else}}
