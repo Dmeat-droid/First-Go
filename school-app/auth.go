@@ -31,7 +31,7 @@ func newToken() string {
 
 // startSession creates a brand-new token on every login. Never reusing a
 // token the browser already had prevents "session fixation" attacks.
-func startSession(w http.ResponseWriter, s Session) {
+func startSession(w http.ResponseWriter, s Session) Session {
 	token := newToken()
 	sessionsMu.Lock()
 	sessions[token] = s
@@ -43,6 +43,7 @@ func startSession(w http.ResponseWriter, s Session) {
 		HttpOnly: true,                 // JavaScript cannot read this cookie
 		SameSite: http.SameSiteLaxMode, // basic protection against CSRF
 	})
+	return s
 }
 func currentSession(r *http.Request) (Session, bool) {
 	c, err := r.Cookie(cookieName)
