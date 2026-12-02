@@ -195,7 +195,7 @@ func editHandler(w http.ResponseWriter, r *http.Request, s Session) {
 // ---------- Delete ----------
 func deleteHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	// "5" becomes 5; "0 OR 1=1" fails to convert and becomes 0.
-	id, _ := strconv.Atoi(r.URL.Query().Get("id"))
+	id, _ := strconv.Atoi(r.PostFormValue("id"))
 	if _, err := db.Exec("DELETE FROM students WHERE id = ?", id); err != nil {
 		log.Println(err)
 	}

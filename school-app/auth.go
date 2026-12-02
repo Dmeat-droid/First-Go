@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"net/http"
 	"sync"
@@ -12,6 +13,7 @@ type Session struct {
 	UserID   int
 	Username string
 	Role     string
+	CSRF string
 }
 
 func (s Session) IsAdmin() bool { return s.Role == "admin" }
@@ -33,6 +35,7 @@ func newToken() string {
 // token the browser already had prevents "session fixation" attacks.
 func startSession(w http.ResponseWriter, s Session) Session {
 	token := newToken()
+	s.CSRF = newToken()
 	sessionsMu.Lock()
 	sessions[token] = s
 	sessionsMu.Unlock()
@@ -69,12 +72,28 @@ func endSession(w http.ResponseWriter, r *http.Request) {
 // A protected handler receives the session as a third argument.
 type protectedHandler func(w http.ResponseWriter, r *http.Request, s Session)
 
+func csrfOK(r *http.Request, s Session) bool {
+	switch r.Method{
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return true
+	}
+	token := r.Header.Get("X-CSRF-Token")
+	if token == ""{
+		token = r.PostFormValue("csrf")
+	}
+	return subtle.ConstantTimeCompare([]byte(token), []byte(s.CSRF)) == 1
+}
+
 // requireLogin: not logged in -> redirect to /login.
 func requireLogin(next protectedHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		s, ok := currentSession(r)
 		if !ok {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
+			return
+		}
+		if !csrfOK(r, s){
+			http.Error(w, "403 - Invalid or missing CSRF token.", http.StatusForbidden)
 			return
 		}
 		next(w, r, s)

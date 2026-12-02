@@ -29,7 +29,7 @@ func main() {
 	mux.HandleFunc("GET /api-demo", requireLogin(apiDemoHandler))
 
 	// Admins only
-	mux.HandleFunc("/delete", requireAdmin(deleteHandler))
+	mux.HandleFunc("POST /delete", requireAdmin(deleteHandler))
 	mux.HandleFunc("/users", requireAdmin(usersHandler))
 
 	// JSON API

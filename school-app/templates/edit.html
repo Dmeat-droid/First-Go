@@ -20,6 +20,7 @@
                     <div class="card-body">
                         {{if .Error}}<div class="alert alert-danger">{{.Error}}</div>{{end}}
                         <form method="POST" action="/edit?id={{.Student.ID}}">
+                            <input type="hidden" name="csrf" value="{{.User.CSRF}}">
                             <div class="mb-3">
                                 <label for="nim" class="form-label">NIM</label>
                                 <input type="text" class="form-control" id="nim" name="nim" value="{{.Student.NIM}}" required>

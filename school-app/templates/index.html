@@ -38,7 +38,11 @@
                                 <td class="text-center">
                                     <a href="/edit?id={{$s.ID}}" class="btn btn-warning btn-sm">Edit</a>
                                     {{if $.User.IsAdmin}}
-                                    <a href="/delete?id={{$s.ID}}" class="btn btn-danger btn-sm" onclick="return confirm('Are you sure you want to delete thisstudent?')">Delete</a>
+                                    <form action="/delete" method="post" class="d-inline" onsubmit="return confirm('Are you sure want to delete this student?')">
+                                        <input type="hidden" name="csrf" value="{{$.User.CSRF}}">
+                                        <input type="hidden" name="id" value="{{$s.ID}}">
+                                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                    </form>
                                     {{end}}
                                 </td>
                             </tr>

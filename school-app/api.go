@@ -26,6 +26,7 @@ type MeJSON struct {
 	ID       int    `json:"id"`
 	Username string `json:"username"`
 	Role     string `json:"role"`
+	CSRFToken string `json:"csrf_token"`
 }
 
 // ---------- JSON helpers ----------
@@ -64,6 +65,10 @@ func apiRequireLogin(next protectedHandler) http.HandlerFunc {
 			writeError(w, http.StatusUnauthorized, "Login required.") // 401: who are you?
 			return
 		}
+		if !csrfOK(r, s){
+			writeError(w, http.StatusForbidden, "Invalid or missing CSRF token")
+			return 
+		}
 		next(w, r, s)
 	}
 }
@@ -80,6 +85,12 @@ func apiRequireAdmin(next protectedHandler) http.HandlerFunc {
 
 // ---------- Login ----------
 func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if wait := loginLimiter.blocked(ip); wait > 0{
+		w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, "Too many failed attempts. Try again later.")
+		return
+	}
 	var in struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
@@ -94,14 +105,16 @@ func apiLoginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !ok {
+		loginLimiter.fail(ip)
 		writeError(w, http.StatusUnauthorized, "Incorrect username or password.")
 		return
 	}
+	loginLimiter.reset(ip)
 	s = startSession(w, s)
 	writeJSON(w, http.StatusOK, meOf(s))
 }
 func meOf(s Session) MeJSON {
-	return MeJSON{ID: s.UserID, Username: s.Username, Role: s.Role}
+	return MeJSON{ID: s.UserID, Username: s.Username, Role: s.Role, CSRFToken: s.CSRF}
 }
 func apiMeHandler(w http.ResponseWriter, r *http.Request, s Session) {
 	writeJSON(w, http.StatusOK, meOf(s))
