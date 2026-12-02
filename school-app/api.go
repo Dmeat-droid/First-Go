@@ -45,6 +45,11 @@ func readJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields() // a typo such as "nmae" is an error, not silently ignored
 	if err := dec.Decode(dst); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig){
+			writeError(w, http.StatusRequestEntityTooLarge, "Request body is too large.")
+			return false
+		}
 		writeError(w, http.StatusBadRequest, "Invalid JSON: "+err.Error())
 		return false
 	}

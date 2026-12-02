@@ -70,3 +70,26 @@ func clientIP(r *http.Request) string {
 	}
 	return host
 }
+
+// securityHeaders adds protective headers to every response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff") // do not guess content types
+		h.Set("X-Frame-Options", "DENY")        // nobody may embed our pages in a frame
+		h.Set("Referrer-Policy", "same-origin") // do not leak our URLs to other sites
+		h.Set("Content-Security-Policy",        // where scripts, styles and frames may come from
+			"default-src 'self'; "+
+				"script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "+
+				"style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "+
+				"frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func limitBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request){
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		next.ServeHTTP(w, r)
+	})
+}

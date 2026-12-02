@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"sync"
+	"time"
 )
 
 // Session is what we remember about a logged-in user (kept on the server).
@@ -14,7 +15,10 @@ type Session struct {
 	Username string
 	Role     string
 	CSRF string
+	Expires time.Time // Idle timeout
 }
+
+var sessionTTL = 30 * time.Minute // limiting session time
 
 func (s Session) IsAdmin() bool { return s.Role == "admin" }
 
@@ -36,6 +40,7 @@ func newToken() string {
 func startSession(w http.ResponseWriter, s Session) Session {
 	token := newToken()
 	s.CSRF = newToken()
+	s.Expires = time.Now().Add(sessionTTL)
 	sessionsMu.Lock()
 	sessions[token] = s
 	sessionsMu.Unlock()
@@ -53,10 +58,33 @@ func currentSession(r *http.Request) (Session, bool) {
 	if err != nil {
 		return Session{}, false
 	}
-	sessionsMu.RLock()
-	defer sessionsMu.RUnlock()
+	sessionsMu.Lock()
+	defer sessionsMu.Unlock()
 	s, ok := sessions[c.Value]
+	if !ok {
+		return Session{}, false
+	}
+	if time.Now().After(s.Expires){
+		delete(sessions, c.Value)
+		return Session{}, false
+	}
+
+	s.Expires = time.Now()
+	sessions[c.Value] = s
 	return s, ok
+}
+
+func cleanupSessions() {
+	for range time.Tick(time.Minute){
+		now := time.Now()
+		sessionsMu.Lock()
+		for token, s := range sessions {
+			if now.After(s.Expires){
+				delete(sessions, token)
+			}
+		}
+		sessionsMu.Unlock()
+	}
 }
 func endSession(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(cookieName); err == nil {

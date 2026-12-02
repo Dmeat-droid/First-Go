@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"time"
 )
 
 var tpl = template.Must(
@@ -42,6 +43,15 @@ func main() {
 	mux.HandleFunc("PUT /api/students/{id}", apiRequireLogin(apiUpdateStudent))
 	mux.HandleFunc("DELETE /api/students/{id}", apiRequireAdmin(apiDeleteStudent))
 
+	srv := &http.Server{
+		Addr: ":8080",
+		Handler: securityHeaders(limitBody(mux)),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout: 60 * time.Second,
+	}
+
 	log.Println("Server running at http://localhost:8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	log.Fatal(srv.ListenAndServe())
 }
